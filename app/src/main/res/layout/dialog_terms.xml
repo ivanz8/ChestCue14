@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/white">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Safety and Terms"
+            android:textColor="@color/cc_text"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="WARNING: HEART AND BRAIN IMPLANTS\n\n• Do NOT put the phone on your chest if you have a pacemaker or an implanted defibrillator.\n\n• Keep the phone at least 15 cm (6 inches) away from any implanted medical device.\n\n• If you have deep brain stimulation (DBS), ask your doctor before using this app."
+            android:textColor="@color/cc_text"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="• This app is not a medical device and has not been clinically tested.\n\n• It is only an extra support. It does NOT replace your medicine or your doctor.\n\n• You may use it as a temporary extra cue, for example while your medicine has not yet taken effect, or if you are away (such as on a bus) and do not have it with you. Take your medicine as soon as you can, as your doctor prescribed.\n\n• It is not for emergencies. If you fall, cannot move safely, or feel very unwell, call for help.\n\n• Stop if you feel pain, dizziness, skin irritation, or if the phone gets hot.\n\n• You use this app at your own risk."
+            android:textColor="@color/cc_text"
+            android:textSize="20sp" />
+
+        <Button
+            android:id="@+id/termsAgreeBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/btn_start"
+            android:minHeight="80dp"
+            android:stateListAnimator="@null"
+            android:text="I AGREE"
+            android:textColor="@color/white"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/termsDeclineBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/btn_secondary"
+            android:minHeight="72dp"
+            android:stateListAnimator="@null"
+            android:text="I DO NOT AGREE"
+            android:textColor="@color/cc_primary"
+            android:textSize="20sp" />
+    </LinearLayout>
+</ScrollView>

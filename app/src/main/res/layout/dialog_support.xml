@@ -52,6 +52,15 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center"
+            android:text="For neurotech ideas or collaboration, message or follow me."
+            android:textColor="@color/cc_text_secondary"
+            android:textSize="20sp" />
+
         <Button
             android:id="@+id/followFacebookBtn"
             android:layout_width="match_parent"

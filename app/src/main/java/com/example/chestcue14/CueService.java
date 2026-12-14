@@ -15,14 +15,15 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
 /**
  * Foreground service that repeats the cue vibration so it keeps running
  * with the screen off or the app in the background.
- * Timing values are read from SharedPreferences "CueSettings" on every cycle,
- * so slider/box changes in MainActivity apply live.
+ * Timing values come from SharedPreferences "CueSettings"; changes made in MainActivity
+ * apply live through a preference listener.
  */
 public class CueService extends Service {
 
@@ -37,14 +38,44 @@ public class CueService extends Service {
     private static final String CHANNEL_ID = "cue_channel";
     private static final int NOTIFICATION_ID = 1;
     private static final String PREFS_NAME = "CueSettings";
+    private static final long REARM_MS = 10_000;
 
     /** True while the cue loop is running. Read by MainActivity to sync the button. */
     public static volatile boolean running = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Runnable cueRunnable;
     private Vibrator vibrator;
     private PowerManager.WakeLock wakeLock;
+
+    private VibrationEffect effect;
+    private int duration, pause;
+    private long rearmEvery, nextRearm;
+
+    // Another vibration (a call, an alarm) can cancel a repeating pattern, so it is started again
+    // about every 10 seconds, on an exact cycle boundary so the rhythm keeps its place.
+    private final Runnable rearm = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            vibrate();
+            nextRearm += rearmEvery;
+            handler.postAtTime(this, nextRearm);
+        }
+    };
+
+    private final Runnable applySettings = () -> {
+        if (!running) return;
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        int newDuration = Math.max(MIN_DURATION, prefs.getInt("vibDuration", 50));
+        int newPause = Math.max(MIN_PAUSE, prefs.getInt("vibPause", 500));
+        if (newDuration != duration || newPause != pause) playPattern();
+    };
+
+    // Waits for the slider to settle, so dragging does not restart the pattern constantly.
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (p, key) -> {
+        handler.removeCallbacks(this.applySettings);
+        handler.postDelayed(this.applySettings, 300);
+    };
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -74,34 +105,53 @@ public class CueService extends Service {
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ChestCue14:cue");
         wakeLock.acquire();
 
-        cueRunnable = new Runnable() {
-            @Override
-            public void run() {
-                if (!running) return;
-                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-                // Never below the minimums, even if an older saved value is lower.
-                int duration = Math.max(MIN_DURATION, prefs.getInt("vibDuration", 50));
-                int pause = Math.max(MIN_PAUSE, prefs.getInt("vibPause", 500));
-
-                VibrationEffect effect = VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE);
-                // Alarm usage lets the vibration play with the screen off / app in background.
-                AudioAttributes attrs = new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build();
-                vibrator.vibrate(effect, attrs);
-
-                handler.postDelayed(this, duration + pause);
-            }
-        };
-        handler.post(cueRunnable);
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefsListener);
+        playPattern();
         notifyStateChanged();
+    }
+
+    // Hands Android one repeating on/off pattern, so the rhythm is timed by the system and small
+    // delays in app code cannot add up.
+    private void playPattern() {
+        handler.removeCallbacks(rearm);
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        // Never below the minimums, even if an older saved value is lower.
+        duration = Math.max(MIN_DURATION, prefs.getInt("vibDuration", 50));
+        pause = Math.max(MIN_PAUSE, prefs.getInt("vibPause", 500));
+
+        // Each cycle is: half the pause, buzz, rest of the pause. Restarts then land in silence.
+        long lead = pause / 2;
+        effect = VibrationEffect.createWaveform(
+                new long[]{lead, duration, pause - lead},
+                new int[]{0, VibrationEffect.DEFAULT_AMPLITUDE, 0},
+                0);
+        vibrate();
+
+        long period = (long) duration + pause;
+        rearmEvery = Math.max(1, REARM_MS / period) * period;
+        nextRearm = SystemClock.uptimeMillis() + rearmEvery;
+        handler.postAtTime(rearm, nextRearm);
+    }
+
+    private void vibrate() {
+        // Alarm usage lets the vibration play with the screen off / app in background.
+        AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        vibrator.vibrate(effect, attrs);
+    }
+
+    private void stopPattern() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefsListener);
+        handler.removeCallbacks(rearm);
+        handler.removeCallbacks(applySettings);
+        if (vibrator != null) vibrator.cancel();
     }
 
     private void stopCue() {
         running = false;
-        if (cueRunnable != null) handler.removeCallbacks(cueRunnable);
-        if (vibrator != null) vibrator.cancel();
+        stopPattern();
         releaseWakeLock();
         notifyStateChanged();
         stopForeground(true);
@@ -149,8 +199,7 @@ public class CueService extends Service {
     @Override
     public void onDestroy() {
         running = false;
-        if (cueRunnable != null) handler.removeCallbacks(cueRunnable);
-        if (vibrator != null) vibrator.cancel();
+        stopPattern();
         releaseWakeLock();
         notifyStateChanged();
         super.onDestroy();

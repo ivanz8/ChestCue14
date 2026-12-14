@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         initViews();
         initListeners();
         loadSettings();
-        showIntroDialog();
+        showTermsOnFirstRun();
         lockOverlay.setOnTouchListener((v, event) -> {
             int[] location = new int[2];
             lockButton.getLocationOnScreen(location);
@@ -513,27 +513,29 @@ public class MainActivity extends Activity {
             public void onStopTrackingTouch(SeekBar seekBar) {}
         };
     }
-    private void showIntroDialog() {
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_intro, null);
+    // Safety terms must be accepted once before the app can be used.
+    private void showTermsOnFirstRun() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        if (prefs.getBoolean("termsAccepted", false)) return;
 
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_terms, null);
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setView(dialogView)
                 .setCancelable(false)
                 .create();
 
-        Button followBtn = dialogView.findViewById(R.id.btnFollow);
-        Button useNowBtn = dialogView.findViewById(R.id.btnUseNow);
-
-        followBtn.setOnClickListener(v -> {
-            openFacebook();
+        dialogView.findViewById(R.id.termsAgreeBtn).setOnClickListener(v -> {
+            prefs.edit().putBoolean("termsAccepted", true).apply();
             dialog.dismiss();
         });
-
-
-        useNowBtn.setOnClickListener(v -> dialog.dismiss());
+        dialogView.findViewById(R.id.termsDeclineBtn).setOnClickListener(v -> {
+            dialog.dismiss();
+            finish();
+        });
 
         dialog.show();
     }
+
     private void showSupportDialog() {
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_support, null);
         AlertDialog dialog = new AlertDialog.Builder(this).setView(dialogView).create();

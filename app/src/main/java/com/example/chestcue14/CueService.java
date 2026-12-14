@@ -28,6 +28,8 @@ public class CueService extends Service {
 
     public static final String ACTION_START = "com.example.chestcue14.START_CUE";
     public static final String ACTION_STOP = "com.example.chestcue14.STOP_CUE";
+    /** Broadcast (package-only) sent whenever the running state changes, so the UI can sync its button. */
+    public static final String ACTION_STATE_CHANGED = "com.example.chestcue14.CUE_STATE_CHANGED";
 
     private static final String CHANNEL_ID = "cue_channel";
     private static final int NOTIFICATION_ID = 1;
@@ -90,6 +92,7 @@ public class CueService extends Service {
             }
         };
         handler.post(cueRunnable);
+        notifyStateChanged();
     }
 
     private void stopCue() {
@@ -97,8 +100,13 @@ public class CueService extends Service {
         if (cueRunnable != null) handler.removeCallbacks(cueRunnable);
         if (vibrator != null) vibrator.cancel();
         releaseWakeLock();
+        notifyStateChanged();
         stopForeground(true);
         stopSelf();
+    }
+
+    private void notifyStateChanged() {
+        sendBroadcast(new Intent(ACTION_STATE_CHANGED).setPackage(getPackageName()));
     }
 
     private void releaseWakeLock() {
@@ -141,6 +149,7 @@ public class CueService extends Service {
         if (cueRunnable != null) handler.removeCallbacks(cueRunnable);
         if (vibrator != null) vibrator.cancel();
         releaseWakeLock();
+        notifyStateChanged();
         super.onDestroy();
     }
 

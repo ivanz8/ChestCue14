@@ -5,17 +5,22 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
 import android.text.Html;
+import android.text.SpannableStringBuilder;
+import android.text.style.URLSpan;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -45,10 +50,8 @@ public class MainActivity extends Activity {
     private int vibDuration = 50;
     private int vibPause = 500;
 
-    private Handler vibOnlyHandler = new Handler();
     private Vibrator vibrator;
 
-    private Runnable vibOnlyRunnable;
 
     private static final String PREFS_NAME = "CueSettings";
 
@@ -166,19 +169,51 @@ public class MainActivity extends Activity {
     }
 
     private void toggleVibOnly() {
-        if (CueService.running) {
+        // Decide from the UI state, not CueService.running: the service flips that flag a moment later.
+        boolean wasRunning = isVibOnlyRunning;
+        if (wasRunning) {
             stopCueService();
         } else {
+            startCueService();
             if (Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 // Needed so the "Cue is running" notification (with STOP) is visible. The cue starts anyway.
+                // The battery prompt follows in onRequestPermissionsResult so two dialogs never overlap.
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+            } else {
+                askBatteryExemptionOnce();
             }
-            startCueService();
         }
-        updateCueButton(CueService.running);
+        updateCueButton(!wasRunning);
+    }
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 100) {
+            askBatteryExemptionOnce();
+        }
     }
 
+    /** Asks Android to exempt the app from battery optimization. Asked once only, and skipped if already exempt. */
+    private void askBatteryExemptionOnce() {
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm == null || pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (prefs.getBoolean("batteryPrompted", false)) return;
+        prefs.edit().putBoolean("batteryPrompted", true).apply();
+
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (ActivityNotFoundException ignored) {
+                // No settings screen available on this device; nothing more to do.
+            }
+        }
+    }
     private void startCueService() {
         Intent i = new Intent(this, CueService.class).setAction(CueService.ACTION_START);
         startForegroundService(i);
@@ -198,11 +233,35 @@ public class MainActivity extends Activity {
         vibOnlyBtn.setSelected(running); // red while running (see drawable/btn_start)
     }
 
+    private final BroadcastReceiver cueStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            updateCueButton(CueService.running);
+        }
+    };
+    private boolean cueReceiverRegistered = false;
+
     @Override
     protected void onResume() {
         super.onResume();
+        IntentFilter filter = new IntentFilter(CueService.ACTION_STATE_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(cueStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(cueStateReceiver, filter);
+        }
+        cueReceiverRegistered = true;
         // The cue may have been stopped from the notification while the app was away.
         updateCueButton(CueService.running);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (cueReceiverRegistered) {
+            unregisterReceiver(cueStateReceiver);
+            cueReceiverRegistered = false;
+        }
     }
     private void toggleLock() {
         isLocked = !isLocked;
@@ -281,18 +340,48 @@ public class MainActivity extends Activity {
 
         listView.setOnItemClickListener((parent, view, pos, id) -> {
             String selected = presetNames.get(pos);
-            new AlertDialog.Builder(this)
-                    .setTitle("Preset: " + selected)
-                    .setPositiveButton("Load", (d, w) -> loadNamedPreset(selected))
-                    .setNegativeButton("Delete", (d, w) -> deletePreset(selected))
-                    .setNeutralButton("Cancel", null)
-                    .show();
             dialog.dismiss();
+            showPresetActionsDialog(selected);
         });
 
         closeBtn.setOnClickListener(v -> dialog.dismiss());
 
         dialog.show();
+    }
+    private void showPresetActionsDialog(String name) {
+        View v = getLayoutInflater().inflate(R.layout.dialog_preset_actions, null);
+        TextView title = v.findViewById(R.id.presetActionTitle);
+        Button loadBtn = v.findViewById(R.id.presetLoadBtn);
+        Button deleteBtn = v.findViewById(R.id.presetDeleteBtn);
+        Button cancelBtn = v.findViewById(R.id.presetCancelBtn);
+
+        title.setText("Preset: " + name);
+
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setView(v)
+                .setCancelable(true)
+                .create();
+
+        loadBtn.setOnClickListener(x -> {
+            d.dismiss();
+            loadNamedPreset(name);
+        });
+
+        // Two taps to delete, so a slip of the finger cannot remove a preset.
+        final boolean[] confirming = {false};
+        deleteBtn.setOnClickListener(x -> {
+            if (!confirming[0]) {
+                confirming[0] = true;
+                deleteBtn.setText("Tap again to delete");
+            } else {
+                d.dismiss();
+                deletePreset(name);
+            }
+        });
+
+        cancelBtn.setOnClickListener(x -> d.dismiss());
+
+        d.show();
     }
     private void loadNamedPreset(String name) {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -383,7 +472,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        vibOnlyHandler.removeCallbacks(vibOnlyRunnable);
     }
 
     private interface SeekBarCallback {
@@ -434,30 +522,54 @@ public class MainActivity extends Activity {
     }
     private void checkForAppUpdate() {
         new Thread(() -> {
+            HttpURLConnection conn = null;
             try {
                 URL url = new URL("https://amaz-4e4ef-default-rtdb.firebaseio.com/update.json");
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
                 conn.connect();
+                if (conn.getResponseCode() != 200) return;
 
-                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
                 StringBuilder builder = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    builder.append(line);
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        builder.append(line);
+                        if (builder.length() > 20000) return; // far larger than any real notice
+                    }
                 }
 
                 JSONObject json = new JSONObject(builder.toString());
                 String message = json.getString("update_message");
                 String link = json.getString("update_url");
 
-                runOnUiThread(() -> showUpdateDialog(message, link));
+                // The database is remote data: only accept a short message and an https link.
+                if (message.length() > 2000 || !isSafeUpdateLink(link)) return;
+
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) showUpdateDialog(message, link);
+                });
 
             } catch (Exception e) {
                 e.printStackTrace();
-                // Optionally log error or show toast
+                // Update notice is optional; fail silently.
+            } finally {
+                if (conn != null) conn.disconnect();
             }
         }).start();
+    }
+
+    /** Only plain https links with a host are allowed to be opened from the remote update notice. */
+    private boolean isSafeUpdateLink(String link) {
+        try {
+            Uri uri = Uri.parse(link);
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && uri.getHost() != null && !uri.getHost().isEmpty();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private void showUpdateDialog(String htmlMessage, String updateLink) {
@@ -467,7 +579,12 @@ public class MainActivity extends Activity {
         Button updateNowBtn = dialogView.findViewById(R.id.updateNowBtn);
         Button laterBtn = dialogView.findViewById(R.id.laterBtn);
 
-        updateMessage.setText(Html.fromHtml(htmlMessage));
+        // Keep bold/line breaks from the HTML, but drop any links hidden inside the message text.
+        SpannableStringBuilder styled = new SpannableStringBuilder(Html.fromHtml(htmlMessage, Html.FROM_HTML_MODE_LEGACY));
+        for (URLSpan span : styled.getSpans(0, styled.length(), URLSpan.class)) {
+            styled.removeSpan(span);
+        }
+        updateMessage.setText(styled);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setView(dialogView)

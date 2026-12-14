@@ -162,6 +162,7 @@ public class MainActivity extends Activity {
 
         savePresetBtn.setOnClickListener(v -> showSavePresetDialog());
         loadPresetBtn.setOnClickListener(v -> showLoadPresetDialog());
+        findViewById(R.id.supportBtn).setOnClickListener(v -> showSupportDialog());
 
         lockButton.setOnClickListener(v -> toggleLock());
         lockOverlay.setOnTouchListener((v, event) -> true);
@@ -499,19 +500,7 @@ public class MainActivity extends Activity {
         Button useNowBtn = dialogView.findViewById(R.id.btnUseNow);
 
         followBtn.setOnClickListener(v -> {
-            Intent intent;
-            String facebookUrl = "https://www.facebook.com/dako.oten.1234"; // Replace with your profile URL
-
-            try {
-                // Open in Facebook app if installed
-                getPackageManager().getPackageInfo("com.facebook.katana", 0);
-                intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("fb://facewebmodal/f?href=" + facebookUrl));
-            } catch (Exception e) {
-                // Otherwise open in browser
-                intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(facebookUrl));
-            }
-
-            startActivity(intent);
+            openFacebook();
             dialog.dismiss();
         });
 
@@ -519,6 +508,38 @@ public class MainActivity extends Activity {
         useNowBtn.setOnClickListener(v -> dialog.dismiss());
 
         dialog.show();
+    }
+    private void showSupportDialog() {
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_support, null);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(dialogView).create();
+
+        dialogView.findViewById(R.id.copyGcashBtn).setOnClickListener(v -> {
+            android.content.ClipboardManager clipboard =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("GCash number", "09512480815"));
+            Toast.makeText(this, "GCash number copied", Toast.LENGTH_LONG).show();
+        });
+        dialogView.findViewById(R.id.followFacebookBtn).setOnClickListener(v -> openFacebook());
+        dialogView.findViewById(R.id.supportCloseBtn).setOnClickListener(v -> dialog.dismiss());
+
+        dialog.show();
+    }
+    private void openFacebook() {
+        String facebookUrl = "https://www.facebook.com/dako.oten.1234";
+        Intent intent;
+        try {
+            // Open in Facebook app if installed
+            getPackageManager().getPackageInfo("com.facebook.katana", 0);
+            intent = new Intent(Intent.ACTION_VIEW, Uri.parse("fb://facewebmodal/f?href=" + facebookUrl));
+        } catch (PackageManager.NameNotFoundException e) {
+            // Otherwise open in browser
+            intent = new Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl));
+        }
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No app can open Facebook", Toast.LENGTH_LONG).show();
+        }
     }
     private void checkForAppUpdate() {
         new Thread(() -> {

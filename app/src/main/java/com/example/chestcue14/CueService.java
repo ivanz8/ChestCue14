@@ -28,6 +28,9 @@ public class CueService extends Service {
 
     public static final String ACTION_START = "com.example.chestcue14.START_CUE";
     public static final String ACTION_STOP = "com.example.chestcue14.STOP_CUE";
+    // Lowest allowed settings in ms. Keep in step with android:min on the SeekBars in activity_main.xml.
+    static final int MIN_DURATION = 10;
+    static final int MIN_PAUSE = 100;
     /** Broadcast (package-only) sent whenever the running state changes, so the UI can sync its button. */
     public static final String ACTION_STATE_CHANGED = "com.example.chestcue14.CUE_STATE_CHANGED";
 
@@ -76,9 +79,9 @@ public class CueService extends Service {
             public void run() {
                 if (!running) return;
                 SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-                // At least 1 ms: VibrationEffect.createOneShot rejects 0.
-                int duration = Math.max(1, prefs.getInt("vibDuration", 50));
-                int pause = Math.max(0, prefs.getInt("vibPause", 500));
+                // Never below the minimums, even if an older saved value is lower.
+                int duration = Math.max(MIN_DURATION, prefs.getInt("vibDuration", 50));
+                int pause = Math.max(MIN_PAUSE, prefs.getInt("vibPause", 500));
 
                 VibrationEffect effect = VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE);
                 // Alarm usage lets the vibration play with the screen off / app in background.

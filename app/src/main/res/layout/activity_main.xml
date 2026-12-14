@@ -88,6 +88,7 @@
 
                 <SeekBar
                     android:id="@+id/vibDurationSeekBar"
+                    android:min="10"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="16dp"
@@ -159,6 +160,7 @@
 
                 <SeekBar
                     android:id="@+id/vibPauseSeekBar"
+                    android:min="100"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:maxHeight="16dp"

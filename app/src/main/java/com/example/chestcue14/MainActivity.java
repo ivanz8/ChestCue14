@@ -36,7 +36,9 @@ import java.net.URL;
 import java.util.*;
 
 public class MainActivity extends Activity {
-    private static final int STEP = 5;
+    // One tap on -/+ moves to the next round value.
+    private static final int DURATION_STEP = 10;
+    private static final int PAUSE_STEP = 50;
 
     private SeekBar vibDurationSeekBar, vibPauseSeekBar;
     private EditText vibDurationInput, vibPauseInput;
@@ -153,10 +155,10 @@ public class MainActivity extends Activity {
         setupEditTextSync(vibDurationInput, vibDurationSeekBar, 1000);
         setupEditTextSync(vibPauseInput, vibPauseSeekBar, 3000);
 
-        vibDurMinus.setOnClickListener(v -> adjustSeekBar(vibDurationSeekBar, -STEP));
-        vibDurPlus.setOnClickListener(v -> adjustSeekBar(vibDurationSeekBar, STEP));
-        vibPauseMinus.setOnClickListener(v -> adjustSeekBar(vibPauseSeekBar, -STEP));
-        vibPausePlus.setOnClickListener(v -> adjustSeekBar(vibPauseSeekBar, STEP));
+        vibDurMinus.setOnClickListener(v -> adjustSeekBar(vibDurationSeekBar, -DURATION_STEP));
+        vibDurPlus.setOnClickListener(v -> adjustSeekBar(vibDurationSeekBar, DURATION_STEP));
+        vibPauseMinus.setOnClickListener(v -> adjustSeekBar(vibPauseSeekBar, -PAUSE_STEP));
+        vibPausePlus.setOnClickListener(v -> adjustSeekBar(vibPauseSeekBar, PAUSE_STEP));
 
         vibOnlyBtn.setOnClickListener(v -> toggleVibOnly());
 
@@ -170,6 +172,9 @@ public class MainActivity extends Activity {
     }
 
     private void toggleVibOnly() {
+        // Apply a number still sitting in a box, so what is shown is what runs.
+        commitInput(vibDurationInput, vibDurationSeekBar);
+        commitInput(vibPauseInput, vibPauseSeekBar);
         // Decide from the UI state, not CueService.running: the service flips that flag a moment later.
         boolean wasRunning = isVibOnlyRunning;
         if (wasRunning) {
@@ -390,8 +395,8 @@ public class MainActivity extends Activity {
         if (jsonStr != null) {
             try {
                 JSONObject json = new JSONObject(jsonStr);
-                vibDuration = json.getInt("vibDuration");
-                vibPause = json.getInt("vibPause");
+                vibDuration = Math.max(CueService.MIN_DURATION, json.getInt("vibDuration"));
+                vibPause = Math.max(CueService.MIN_PAUSE, json.getInt("vibPause"));
 
                 vibDurationSeekBar.setProgress(vibDuration);
                 vibPauseSeekBar.setProgress(vibPause);
@@ -418,8 +423,8 @@ public class MainActivity extends Activity {
 
     private void loadSettings() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        vibDuration = prefs.getInt("vibDuration", 50);
-        vibPause = prefs.getInt("vibPause", 500);
+        vibDuration = Math.max(CueService.MIN_DURATION, prefs.getInt("vibDuration", 50));
+        vibPause = Math.max(CueService.MIN_PAUSE, prefs.getInt("vibPause", 500));
         vibDurationSeekBar.setProgress(vibDuration);
         vibPauseSeekBar.setProgress(vibPause);
         vibDurationInput.setText(String.valueOf(vibDuration));
@@ -443,15 +448,32 @@ public class MainActivity extends Activity {
                     s.replace(0, s.length(), String.valueOf(max));
                     return;
                 }
+                // Below the minimum may just be half-typed ("5" of "500"): wait until typing ends.
+                if (value < seekBar.getMin()) return;
                 seekBar.setProgress(value);
             }
         });
         input.setOnFocusChangeListener((v, hasFocus) -> {
-            // Left the box empty: show the current value again.
-            if (!hasFocus && input.getText().toString().trim().isEmpty()) {
-                setInputTextIfChanged(input, seekBar.getProgress());
-            }
+            if (!hasFocus) commitInput(input, seekBar);
         });
+        input.setOnEditorActionListener((v, actionId, event) -> {
+            commitInput(input, seekBar);
+            return false; // keep the default: close the keyboard
+        });
+    }
+
+    // Applies the typed number (the SeekBar keeps it within its min and max) and shows the result.
+    // An empty box goes back to the current value.
+    private void commitInput(EditText input, SeekBar seekBar) {
+        String text = input.getText().toString().trim();
+        if (!text.isEmpty()) {
+            try {
+                seekBar.setProgress(Integer.parseInt(text));
+            } catch (NumberFormatException ignored) {
+                // Not a number: the current value is shown again below.
+            }
+        }
+        setInputTextIfChanged(input, seekBar.getProgress());
     }
 
     // Updates a number box only when its text really differs. Calling setText on the box the user is
@@ -465,8 +487,11 @@ public class MainActivity extends Activity {
     }
 
     private void adjustSeekBar(SeekBar seekBar, int delta) {
-        int value = seekBar.getProgress() + delta;
-        value = Math.max(0, Math.min(value, seekBar.getMax()));
+        int step = Math.abs(delta);
+        int current = seekBar.getProgress();
+        // Next multiple of the step, so 57 goes to 60 or 50 rather than 67 or 47.
+        int value = delta > 0 ? (current / step + 1) * step : ((current - 1) / step) * step;
+        value = Math.max(seekBar.getMin(), Math.min(value, seekBar.getMax()));
         seekBar.setProgress(value);
     }
 

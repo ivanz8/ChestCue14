@@ -1,7 +1,13 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.ChestCue14" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
+    <!-- Same light theme in night mode on purpose: the app uses fixed high-contrast colors. -->
+    <style name="Base.Theme.ChestCue14" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/cc_primary</item>
+        <item name="android:colorAccent">@color/cc_primary</item>
+        <item name="android:colorControlActivated">@color/cc_primary</item>
+        <item name="android:windowBackground">@color/cc_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="android:textColorPrimary">@color/cc_text</item>
+        <item name="android:textColorSecondary">@color/cc_text_secondary</item>
     </style>
 </resources>

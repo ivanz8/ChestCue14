@@ -2,4 +2,18 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Accessible palette: every text/background pair below is at least 7:1 contrast -->
+    <color name="cc_bg">#FFF4F6F8</color>
+    <color name="cc_text">#FF0B1B2B</color>
+    <color name="cc_text_secondary">#FF37474F</color>
+    <color name="cc_primary">#FF0D47A1</color>
+    <color name="cc_primary_dark">#FF08306B</color>
+    <color name="cc_primary_light">#FFE3F2FD</color>
+    <color name="cc_go">#FF1B5E20</color>
+    <color name="cc_go_dark">#FF0F3D14</color>
+    <color name="cc_stop">#FFB71C1C</color>
+    <color name="cc_stop_dark">#FF7F1010</color>
+    <color name="cc_stroke">#FF78909C</color>
+    <color name="cc_track">#FFCFD8DC</color>
 </resources>

@@ -1,8 +1,14 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.ChestCue14" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+    <!-- Always light and high contrast: easier to read for older users. -->
+    <style name="Base.Theme.ChestCue14" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/cc_primary</item>
+        <item name="android:colorAccent">@color/cc_primary</item>
+        <item name="android:colorControlActivated">@color/cc_primary</item>
+        <item name="android:windowBackground">@color/cc_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="android:textColorPrimary">@color/cc_text</item>
+        <item name="android:textColorSecondary">@color/cc_text_secondary</item>
     </style>
 
     <style name="Theme.ChestCue14" parent="Base.Theme.ChestCue14" />

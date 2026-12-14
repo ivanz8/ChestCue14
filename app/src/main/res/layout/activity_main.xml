@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootLayout"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@color/cc_bg">
 
     <!-- Scrollable Main Content -->
     <ScrollView
@@ -14,150 +16,208 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:paddingStart="20dp"
+            android:paddingTop="20dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="120dp">
 
-            <!-- BPM Section -->
-            <TextView
-                android:id="@+id/bpmLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="BPM: 60"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="8dp" />
-
-            <SeekBar
-                android:id="@+id/bpmSeekBar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp" />
-
-            <!-- Sound & Vibration Toggles -->
-            <Switch
-                android:id="@+id/soundSwitch"
-                android:layout_width="148dp"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="Enable Sound" />
-
-            <Switch
-                android:id="@+id/vibSwitch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Enable Vibration"
-                android:checked="true"
-                android:layout_marginBottom="16dp" />
-
-            <!-- Start/Stop Metronome -->
-            <Button
-                android:id="@+id/startStopBtn"
-                android:layout_width="258dp"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_marginBottom="24dp"
-                android:text="START" />
-
-            <!-- Vibration Duration -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Vibration Duration"
-                android:gravity="center"
-                android:textStyle="bold" />
-
+            <!-- Cue settings (used by the START / STOP button) -->
             <LinearLayout
-                android:orientation="horizontal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center">
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="20dp">
 
-
-                <ImageButton
-                    android:id="@+id/vibDurMinus"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@android:drawable/ic_media_previous"
-                    android:background="@android:color/transparent" />
-
-                <EditText
-                    android:id="@+id/vibDurationInput"
-                    android:layout_width="60dp"
+                <TextView
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="number"
+                    android:layout_marginBottom="20dp"
                     android:gravity="center"
-                    android:text="50" />
+                    android:text="Cue Settings"
+                    android:textColor="@color/cc_text"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
 
-                <ImageButton
-                    android:id="@+id/vibDurPlus"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@android:drawable/ic_media_next"
-                    android:background="@android:color/transparent" />
-            </LinearLayout>
-
-            <SeekBar
-                android:id="@+id/vibDurationSeekBar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp" />
-
-            <!-- Vibration Pause -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="Pause Between Vibrations"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:orientation="horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center">
-
-                <ImageButton
-                    android:id="@+id/vibPauseMinus"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@android:drawable/ic_media_previous"
-                    android:background="@android:color/transparent" />
-
-                <EditText
-                    android:id="@+id/vibPauseInput"
-                    android:layout_width="60dp"
+                <!-- Vibration Duration -->
+                <TextView
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="number"
                     android:gravity="center"
-                    android:text="500" />
+                    android:text="Cue Strength Time"
+                    android:textColor="@color/cc_text"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
 
-                <ImageButton
-                    android:id="@+id/vibPausePlus"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@android:drawable/ic_media_next"
-                    android:background="@android:color/transparent" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageButton
+                        android:id="@+id/vibDurMinus"
+                        android:layout_width="72dp"
+                        android:layout_height="72dp"
+                        android:background="@drawable/btn_round"
+                        android:contentDescription="Decrease cue strength time"
+                        android:padding="16dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_minus" />
+
+                    <EditText
+                        android:id="@+id/vibDurationInput"
+                        android:layout_width="120dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:background="@drawable/bg_field"
+                        android:gravity="center"
+                        android:imeOptions="actionDone"
+                        android:inputType="number"
+                        android:maxLength="4"
+                        android:minHeight="64dp"
+                        android:selectAllOnFocus="true"
+                        android:text="50"
+                        android:textColor="@color/cc_text"
+                        android:textSize="32sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginEnd="12dp"
+                        android:text="ms"
+                        android:textColor="@color/cc_text_secondary"
+                        android:textSize="22sp" />
+
+                    <ImageButton
+                        android:id="@+id/vibDurPlus"
+                        android:layout_width="72dp"
+                        android:layout_height="72dp"
+                        android:background="@drawable/btn_round"
+                        android:contentDescription="Increase cue strength time"
+                        android:padding="16dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_plus" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/vibDurationSeekBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:maxHeight="16dp"
+                    android:minHeight="16dp"
+                    android:paddingStart="24dp"
+                    android:paddingTop="20dp"
+                    android:paddingEnd="24dp"
+                    android:paddingBottom="20dp"
+                    android:progressDrawable="@drawable/seekbar_progress"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/seekbar_thumb" />
+
+                <!-- Vibration Pause -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="Cue Interval"
+                    android:textColor="@color/cc_text"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageButton
+                        android:id="@+id/vibPauseMinus"
+                        android:layout_width="72dp"
+                        android:layout_height="72dp"
+                        android:background="@drawable/btn_round"
+                        android:contentDescription="Decrease cue interval"
+                        android:padding="16dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_minus" />
+
+                    <EditText
+                        android:id="@+id/vibPauseInput"
+                        android:layout_width="120dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:background="@drawable/bg_field"
+                        android:gravity="center"
+                        android:imeOptions="actionDone"
+                        android:inputType="number"
+                        android:maxLength="4"
+                        android:minHeight="64dp"
+                        android:selectAllOnFocus="true"
+                        android:text="500"
+                        android:textColor="@color/cc_text"
+                        android:textSize="32sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginEnd="12dp"
+                        android:text="ms"
+                        android:textColor="@color/cc_text_secondary"
+                        android:textSize="22sp" />
+
+                    <ImageButton
+                        android:id="@+id/vibPausePlus"
+                        android:layout_width="72dp"
+                        android:layout_height="72dp"
+                        android:background="@drawable/btn_round"
+                        android:contentDescription="Increase cue interval"
+                        android:padding="16dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_plus" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/vibPauseSeekBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxHeight="16dp"
+                    android:minHeight="16dp"
+                    android:paddingStart="24dp"
+                    android:paddingTop="20dp"
+                    android:paddingEnd="24dp"
+                    android:paddingBottom="20dp"
+                    android:progressDrawable="@drawable/seekbar_progress"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/seekbar_thumb" />
             </LinearLayout>
-
-            <SeekBar
-                android:id="@+id/vibPauseSeekBar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp" />
 
             <!-- Save & Load Presets -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
+                android:layout_marginBottom="16dp"
                 android:gravity="center"
-                android:layout_marginBottom="16dp">
+                android:orientation="horizontal">
 
                 <Button
                     android:id="@+id/savePresetBtn"
                     android:layout_width="0dp"
-                    android:layout_weight="1"
                     android:layout_height="wrap_content"
-                    android:text="Save Preset" />
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_secondary"
+                    android:minHeight="80dp"
+                    android:stateListAnimator="@null"
+                    android:text="Save Preset"
+                    android:textColor="@color/cc_primary"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
 
                 <Space
                     android:layout_width="16dp"
@@ -166,43 +226,33 @@
                 <Button
                     android:id="@+id/loadPresetBtn"
                     android:layout_width="0dp"
-                    android:layout_weight="1"
                     android:layout_height="wrap_content"
-                    android:text="Load Preset" />
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_secondary"
+                    android:minHeight="80dp"
+                    android:stateListAnimator="@null"
+                    android:text="Load Preset"
+                    android:textColor="@color/cc_primary"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Vibration Only -->
-            <Button
-                android:id="@+id/advanceBtn"
-                android:layout_width="258dp"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="ADVANCE"
-                android:textAllCaps="true"
-                android:textColor="@android:color/white" />
+            <!-- Start / Stop cue (green, turns red while running) -->
             <Button
                 android:id="@+id/vibOnlyBtn"
-                android:layout_width="258dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_marginBottom="0dp"
-                android:text="START VIBRATION ONLY" />
-
-
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/btn_start"
+                android:minHeight="112dp"
+                android:stateListAnimator="@null"
+                android:text="START"
+                android:textColor="@color/white"
+                android:textSize="38sp"
+                android:textStyle="bold" />
 
         </LinearLayout>
     </ScrollView>
-
-    <!-- Lock Button Floating -->
-    <ImageButton
-        android:id="@+id/lockButton"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="16dp"
-        android:background="@android:color/transparent"
-        android:src="@android:drawable/ic_lock_lock"
-        android:contentDescription="Lock Button" />
 
     <!-- Transparent Overlay for Locking -->
     <View
@@ -211,4 +261,17 @@
         android:layout_height="match_parent"
         android:background="#88000000"
         android:visibility="gone" />
+
+    <!-- Lock Button Floating (placed above the overlay so it stays bright and easy to find) -->
+    <ImageButton
+        android:id="@+id/lockButton"
+        android:layout_width="80dp"
+        android:layout_height="80dp"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="16dp"
+        android:background="@drawable/btn_round"
+        android:contentDescription="Lock or unlock the screen"
+        android:padding="18dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_lock" />
 </FrameLayout>

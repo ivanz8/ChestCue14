@@ -1,23 +1,23 @@
 // MainActivity.java
 package com.example.chestcue14;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
-import android.provider.Settings;
 import android.text.Html;
-import android.view.LayoutInflater;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.*;
 
@@ -26,40 +26,29 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.*;
 
 public class MainActivity extends Activity {
-    private static final int BPM_MIN = 30;
-    private static final int BPM_MAX = 120;
     private static final int STEP = 5;
 
-    private SeekBar bpmSeekBar, vibDurationSeekBar, vibPauseSeekBar;
-    private TextView bpmLabel;
+    private SeekBar vibDurationSeekBar, vibPauseSeekBar;
     private EditText vibDurationInput, vibPauseInput;
-    private Button startStopBtn, vibOnlyBtn, savePresetBtn, loadPresetBtn;
+    private Button vibOnlyBtn, savePresetBtn, loadPresetBtn;
     private ImageButton vibDurMinus, vibDurPlus, vibPauseMinus, vibPausePlus, lockButton;
-    private Switch soundSwitch, vibSwitch;
     private View lockOverlay;
 
-    private boolean isRunning = false;
     private boolean isVibOnlyRunning = false;
     private boolean isLocked = false;
 
-    private int bpm = 60;
     private int vibDuration = 50;
     private int vibPause = 500;
-    private long interval;
 
-    private Handler handler = new Handler();
     private Handler vibOnlyHandler = new Handler();
     private Vibrator vibrator;
-    private ToneGenerator toneGen;
-    private Button advanceBtn;
 
-    private Runnable metronomeRunnable, vibOnlyRunnable;
+    private Runnable vibOnlyRunnable;
 
     private static final String PREFS_NAME = "CueSettings";
 
@@ -67,12 +56,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        applySystemBarInsets();
         checkForAppUpdate(); // Fetch + show update dialog
 
         initViews();
         initListeners();
         loadSettings();
-        updateInterval();
         showIntroDialog();
         lockOverlay.setOnTouchListener((v, event) -> {
             int[] location = new int[2];
@@ -88,21 +77,40 @@ public class MainActivity extends Activity {
             return !(x >= left && x <= right && y >= top && y <= bottom);
         });
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (!isActivated()) {
-            showActivationDialog();
-        }
 
 
 
 
     }
 
+    private void applySystemBarInsets() {
+        // Android 15 (targetSdk 35) draws apps edge-to-edge. Pad the root so content stays clear of
+        // the status bar, navigation bar, display cutout and keyboard.
+        View root = findViewById(R.id.rootLayout);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int left, top, right, bottom;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                left = bars.left;
+                top = bars.top;
+                right = bars.right;
+                bottom = Math.max(bars.bottom, ime.bottom);
+            } else {
+                left = insets.getSystemWindowInsetLeft();
+                top = insets.getSystemWindowInsetTop();
+                right = insets.getSystemWindowInsetRight();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            v.setPadding(left, top, right, bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+
     private void initViews() {
-        advanceBtn = findViewById(R.id.advanceBtn);
 
 
-        bpmSeekBar = findViewById(R.id.bpmSeekBar);
-        bpmLabel = findViewById(R.id.bpmLabel);
         vibDurationSeekBar = findViewById(R.id.vibDurationSeekBar);
         vibPauseSeekBar = findViewById(R.id.vibPauseSeekBar);
         vibDurationInput = findViewById(R.id.vibDurationInput);
@@ -111,42 +119,31 @@ public class MainActivity extends Activity {
         vibDurPlus = findViewById(R.id.vibDurPlus);
         vibPauseMinus = findViewById(R.id.vibPauseMinus);
         vibPausePlus = findViewById(R.id.vibPausePlus);
-        soundSwitch = findViewById(R.id.soundSwitch);
-        vibSwitch = findViewById(R.id.vibSwitch);
-        startStopBtn = findViewById(R.id.startStopBtn);
         vibOnlyBtn = findViewById(R.id.vibOnlyBtn);
         savePresetBtn = findViewById(R.id.savePresetBtn);
         loadPresetBtn = findViewById(R.id.loadPresetBtn);
         lockButton = findViewById(R.id.lockButton);
         lockOverlay = findViewById(R.id.lockOverlay);
 
-        bpmSeekBar.setMax(BPM_MAX - BPM_MIN);
-        bpmSeekBar.setProgress(bpm - BPM_MIN);
 
         vibDurationSeekBar.setMax(1000);
         vibPauseSeekBar.setMax(3000);
 
         vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-        toneGen = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
     }
 
     private void initListeners() {
-        bpmSeekBar.setOnSeekBarChangeListener(seekListener(value -> {
-            bpm = BPM_MIN + value;
-            updateInterval();
-            bpmLabel.setText("BPM: " + bpm);
-        }));
 
 
         vibDurationSeekBar.setOnSeekBarChangeListener(seekListener(value -> {
             vibDuration = value;
-            vibDurationInput.setText(String.valueOf(value));
+            setInputTextIfChanged(vibDurationInput, value);
             saveSettings();
         }));
 
         vibPauseSeekBar.setOnSeekBarChangeListener(seekListener(value -> {
             vibPause = value;
-            vibPauseInput.setText(String.valueOf(value));
+            setInputTextIfChanged(vibPauseInput, value);
             saveSettings();
         }));
 
@@ -158,7 +155,6 @@ public class MainActivity extends Activity {
         vibPauseMinus.setOnClickListener(v -> adjustSeekBar(vibPauseSeekBar, -STEP));
         vibPausePlus.setOnClickListener(v -> adjustSeekBar(vibPauseSeekBar, STEP));
 
-        startStopBtn.setOnClickListener(v -> toggleMetronome());
         vibOnlyBtn.setOnClickListener(v -> toggleVibOnly());
 
         savePresetBtn.setOnClickListener(v -> showSavePresetDialog());
@@ -166,52 +162,48 @@ public class MainActivity extends Activity {
 
         lockButton.setOnClickListener(v -> toggleLock());
         lockOverlay.setOnTouchListener((v, event) -> true);
-        advanceBtn.setOnClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, AdvanceActivity.class);
-            startActivity(intent);
-        });
 
-    }
-
-    private void toggleMetronome() {
-        isRunning = !isRunning;
-        startStopBtn.setText(isRunning ? "Stop" : "Start");
-
-        if (isRunning) {
-            metronomeRunnable = new Runnable() {
-                @Override
-                public void run() {
-                    if (soundSwitch.isChecked())
-                        toneGen.startTone(ToneGenerator.TONE_PROP_BEEP, 100);
-                    if (vibSwitch.isChecked())
-                        vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE));
-                    handler.postDelayed(this, interval);
-                }
-            };
-            handler.post(metronomeRunnable);
-        } else {
-            handler.removeCallbacks(metronomeRunnable);
-        }
     }
 
     private void toggleVibOnly() {
-        isVibOnlyRunning = !isVibOnlyRunning;
-        vibOnlyBtn.setText(isVibOnlyRunning ? "Stop Vibration Only" : "Start Vibration Only");
-
-        if (isVibOnlyRunning) {
-            vibOnlyRunnable = new Runnable() {
-                @Override
-                public void run() {
-                    vibrator.vibrate(VibrationEffect.createOneShot(vibDuration, VibrationEffect.DEFAULT_AMPLITUDE));
-                    vibOnlyHandler.postDelayed(this, vibDuration + vibPause);
-                }
-            };
-            vibOnlyHandler.post(vibOnlyRunnable);
+        if (CueService.running) {
+            stopCueService();
         } else {
-            vibOnlyHandler.removeCallbacks(vibOnlyRunnable);
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                // Needed so the "Cue is running" notification (with STOP) is visible. The cue starts anyway.
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+            }
+            startCueService();
         }
+        updateCueButton(CueService.running);
     }
 
+    private void startCueService() {
+        Intent i = new Intent(this, CueService.class).setAction(CueService.ACTION_START);
+        startForegroundService(i);
+        // The service sets CueService.running itself; reflect the request right away.
+        isVibOnlyRunning = true;
+    }
+
+    private void stopCueService() {
+        Intent i = new Intent(this, CueService.class).setAction(CueService.ACTION_STOP);
+        startService(i);
+        isVibOnlyRunning = false;
+    }
+
+    private void updateCueButton(boolean running) {
+        isVibOnlyRunning = running;
+        vibOnlyBtn.setText(running ? "STOP" : "START");
+        vibOnlyBtn.setSelected(running); // red while running (see drawable/btn_start)
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // The cue may have been stopped from the notification while the app was away.
+        updateCueButton(CueService.running);
+    }
     private void toggleLock() {
         isLocked = !isLocked;
         lockOverlay.setVisibility(isLocked ? View.VISIBLE : View.GONE);
@@ -251,7 +243,6 @@ public class MainActivity extends Activity {
     private void saveNamedPreset(String name) {
         JSONObject json = new JSONObject();
         try {
-            json.put("bpm", bpm);
             json.put("vibDuration", vibDuration);
             json.put("vibPause", vibPause);
         } catch (JSONException e) { e.printStackTrace(); }
@@ -280,7 +271,7 @@ public class MainActivity extends Activity {
         ListView listView = dialogView.findViewById(R.id.presetListView);
         Button closeBtn = dialogView.findViewById(R.id.closeLoadPresetBtn);
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, presetNames);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.preset_list_item, presetNames);
         listView.setAdapter(adapter);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
@@ -303,135 +294,19 @@ public class MainActivity extends Activity {
 
         dialog.show();
     }
-    private void showActivationDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        LayoutInflater inflater = LayoutInflater.from(this);
-        View view = inflater.inflate(R.layout.dialog_activation, null);
-        EditText input = view.findViewById(R.id.activationCodeInput);
-
-        builder.setView(view);
-        builder.setCancelable(false);
-        builder.setPositiveButton("Activate", null);  // We override later
-        builder.setNegativeButton("Exit", (dialog, which) -> finish());
-
-        AlertDialog dialog = builder.create();
-        dialog.show();
-
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String code = input.getText().toString().trim();
-            if (code.isEmpty()) {
-                input.setError("Code required");
-                return;
-            }
-            checkActivationCode(code, getAndroidDeviceId(), dialog);
-
-        });
-    }
-    public String getAndroidDeviceId() {
-        return Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
-    }
-
-    private boolean isActivated() {
-        SharedPreferences prefs = getSharedPreferences("app_prefs", MODE_PRIVATE);
-        return prefs.getBoolean("isActivated", false);
-    }
-
-    private void saveActivatedStatus() {
-        SharedPreferences prefs = getSharedPreferences("app_prefs", MODE_PRIVATE);
-        prefs.edit().putBoolean("isActivated", true).apply();
-    }
-
-    private void checkActivationCode(String code, String deviceId, AlertDialog dialogRef) {
-        String url = "https://amaz-4e4ef-default-rtdb.firebaseio.com/activation_codes/" + code + ".json";
-
-        new Thread(() -> {
-            try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-                conn.setRequestMethod("GET");
-
-                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder result = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) result.append(line);
-
-                JSONObject obj = new JSONObject(result.toString());
-                boolean used = obj.optBoolean("used", false);
-                String savedDevice = obj.optString("device_id", null);
-
-                runOnUiThread(() -> {
-                    if (!used) {
-                        markCodeAsUsed(code, deviceId);
-                        saveActivatedStatus();
-                        dialogRef.dismiss();
-                        Toast.makeText(this, "Activated successfully", Toast.LENGTH_SHORT).show();
-                    } else if (deviceId.equals(savedDevice)) {
-                        saveActivatedStatus();
-                        dialogRef.dismiss();
-                        Toast.makeText(this, "Already activated on this device", Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(this, "Code already used on another device", Toast.LENGTH_LONG).show();
-                    }
-                });
-
-            } catch (Exception e) {
-                e.printStackTrace();
-                runOnUiThread(() ->
-                        Toast.makeText(this, "Invalid code or connection error", Toast.LENGTH_SHORT).show()
-                );
-            }
-        }).start();
-    }
-
-    private void markCodeAsUsed(String code, String deviceId) {
-        String url = "https://amaz-4e4ef-default-rtdb.firebaseio.com/activation_codes/" + code + ".json";
-
-        new Thread(() -> {
-            try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-                conn.setRequestMethod("PATCH");
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setDoOutput(true);
-
-                JSONObject payload = new JSONObject();
-                payload.put("used", true);
-                payload.put("device_id", deviceId);
-
-                OutputStream os = conn.getOutputStream();
-                os.write(payload.toString().getBytes());
-                os.flush();
-                os.close();
-
-                conn.getInputStream(); // Needed to trigger the request
-                conn.disconnect();
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }).start();
-    }
-
-
-
-
-
-
     private void loadNamedPreset(String name) {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String jsonStr = prefs.getString("preset_" + name, null);
         if (jsonStr != null) {
             try {
                 JSONObject json = new JSONObject(jsonStr);
-                bpm = json.getInt("bpm");
                 vibDuration = json.getInt("vibDuration");
                 vibPause = json.getInt("vibPause");
 
-                bpmSeekBar.setProgress(bpm - BPM_MIN);
                 vibDurationSeekBar.setProgress(vibDuration);
                 vibPauseSeekBar.setProgress(vibPause);
-                bpmLabel.setText("BPM: " + bpm);
                 vibDurationInput.setText(String.valueOf(vibDuration));
                 vibPauseInput.setText(String.valueOf(vibPause));
-                updateInterval();
 
                 Toast.makeText(this, "Preset Loaded", Toast.LENGTH_SHORT).show();
             } catch (JSONException e) {
@@ -444,10 +319,6 @@ public class MainActivity extends Activity {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .edit().remove("preset_" + name).apply();
         Toast.makeText(this, "Preset Deleted", Toast.LENGTH_SHORT).show();
-    }
-
-    private void updateInterval() {
-        interval = 60000L / bpm;
     }
 
     private void saveSettings() {
@@ -470,14 +341,37 @@ public class MainActivity extends Activity {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
             public void afterTextChanged(android.text.Editable s) {
+                if (s.length() == 0) return; // user is retyping: leave the saved value alone
+                int value;
                 try {
-                    int value = Integer.parseInt(s.toString());
-                    if (value >= 0 && value <= max) {
-                        seekBar.setProgress(value);
-                    }
-                } catch (NumberFormatException ignored) {}
+                    value = Integer.parseInt(s.toString());
+                } catch (NumberFormatException e) {
+                    return;
+                }
+                if (value > max) {
+                    // Too big: keep the largest allowed value. Editing s runs this watcher again.
+                    s.replace(0, s.length(), String.valueOf(max));
+                    return;
+                }
+                seekBar.setProgress(value);
             }
         });
+        input.setOnFocusChangeListener((v, hasFocus) -> {
+            // Left the box empty: show the current value again.
+            if (!hasFocus && input.getText().toString().trim().isEmpty()) {
+                setInputTextIfChanged(input, seekBar.getProgress());
+            }
+        });
+    }
+
+    // Updates a number box only when its text really differs. Calling setText on the box the user is
+    // typing in moves the cursor to the start, which made typed digits come out reversed.
+    private void setInputTextIfChanged(EditText input, int value) {
+        String text = String.valueOf(value);
+        if (!input.getText().toString().equals(text)) {
+            input.setText(text);
+            input.setSelection(text.length());
+        }
     }
 
     private void adjustSeekBar(SeekBar seekBar, int delta) {
@@ -489,9 +383,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        handler.removeCallbacks(metronomeRunnable);
         vibOnlyHandler.removeCallbacks(vibOnlyRunnable);
-        toneGen.release();
     }
 
     private interface SeekBarCallback {

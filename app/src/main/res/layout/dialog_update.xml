@@ -1,43 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical"
-    android:padding="24dp"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@android:color/white">
+    android:background="@color/white"
+    android:orientation="vertical"
+    android:padding="24dp">
 
     <TextView
         android:id="@+id/updateMessage"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:lineSpacingExtra="8dp"
+        android:paddingBottom="20dp"
         android:text="Loading update info..."
-        android:textSize="16sp"
-        android:textColor="@android:color/black"
-        android:lineSpacingExtra="6dp"
-        android:paddingBottom="16dp" />
+        android:textColor="@color/cc_text"
+        android:textSize="22sp" />
 
-    <LinearLayout
+    <Button
+        android:id="@+id/updateNowBtn"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="end"
-        android:orientation="horizontal">
+        android:background="@drawable/btn_toggle"
+        android:minHeight="80dp"
+        android:stateListAnimator="@null"
+        android:text="Update Now"
+        android:textColor="@color/white"
+        android:textSize="24sp"
+        android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/laterBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Maybe Later" />
-
-        <Space
-            android:layout_width="16dp"
-            android:layout_height="wrap_content" />
-
-        <Button
-            android:id="@+id/updateNowBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Update Now"
-            android:textColor="@android:color/white"
-            android:backgroundTint="@color/black" />
-    </LinearLayout>
+    <Button
+        android:id="@+id/laterBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/btn_secondary"
+        android:minHeight="72dp"
+        android:stateListAnimator="@null"
+        android:text="Maybe Later"
+        android:textColor="@color/cc_primary"
+        android:textSize="22sp"
+        android:textStyle="bold" />
 </LinearLayout>

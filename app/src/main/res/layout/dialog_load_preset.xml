@@ -1,30 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical"
-    android:padding="16dp"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:background="@color/white"
+    android:orientation="vertical"
+    android:padding="24dp">
 
     <TextView
         android:id="@+id/loadDialogTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
         android:text="Choose a Preset"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:layout_marginBottom="8dp" />
+        android:textColor="@color/cc_text"
+        android:textSize="26sp"
+        android:textStyle="bold" />
 
     <ListView
         android:id="@+id/presetListView"
         android:layout_width="match_parent"
-        android:layout_height="200dp"
-        android:divider="@android:color/darker_gray"
-        android:dividerHeight="1dp"/>
+        android:layout_height="320dp"
+        android:divider="@color/cc_track"
+        android:dividerHeight="2dp" />
 
     <Button
         android:id="@+id/closeLoadPresetBtn"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/btn_secondary"
+        android:minHeight="80dp"
+        android:stateListAnimator="@null"
         android:text="Close"
-        android:layout_marginTop="12dp"/>
+        android:textColor="@color/cc_primary"
+        android:textSize="24sp"
+        android:textStyle="bold" />
 </LinearLayout>
